@@ -7,7 +7,7 @@
 <style>
   :root{
     --blue:#2563eb; --blue-dark:#1d4ed8; --bg:#f2f3f5; --card:#fff;
-    --text:#1a1a1a; --sub:#6b7280; --line:#e5e7eb; --red:#dc2626;
+    --text:#1a1a1a; --sub:#6b7280; --line:#e5e7eb; --red:#dc2626; --green:#16a34a;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
   html,body{margin:0;padding:0;}
@@ -34,7 +34,6 @@
   }
   textarea{height:96px;padding:10px;resize:none;line-height:1.5;}
   input:focus,textarea:focus{border-color:var(--blue);background:#fff;}
-  .pwd-wrap{position:relative;}
   .btn{
     display:block;width:100%;height:48px;border:none;border-radius:12px;
     background:var(--blue);color:#fff;font-size:16px;font-weight:600;margin-top:14px;
@@ -42,14 +41,14 @@
   .btn:active{background:var(--blue-dark);}
   .btn.secondary{background:#eef2ff;color:var(--blue);}
   .btn.ghost{background:#fff;border:1px solid var(--line);color:var(--text);}
-  .btn:disabled{opacity:.55;}
-  .row{display:flex;gap:10px;}
-  .row .btn{margin-top:0;}
+  .btn.danger{background:var(--red);}
+  .btn-row{display:flex;gap:10px;}
+  .btn-row .btn{margin-top:14px;flex:1;}
   .hint{font-size:12px;color:var(--sub);margin-top:8px;min-height:16px;}
   .hint.error{color:var(--red);}
-  .hint.ok{color:#16a34a;}
+  .hint.ok{color:var(--green);}
 
-  /* 密码本列表 */
+  /* 密码本列表（三行紧凑卡片） */
   .entry{
     background:var(--card);border-radius:12px;padding:12px 14px;margin-bottom:10px;
     box-shadow:0 1px 4px rgba(0,0,0,.06);
@@ -63,13 +62,12 @@
   .entry-actions{display:flex;gap:8px;margin-top:10px;}
   .entry-actions .mini{flex:1;padding:6px 2px;font-size:11px;}
   .remark{flex:1;min-width:0;font-size:12px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .remark.copied{color:var(--green);font-weight:600;}
   .mini{
     border:1px solid var(--line);background:#fafafa;border-radius:8px;
     font-size:12px;color:var(--blue);padding:6px 10px;white-space:nowrap;
   }
   .mini.danger{color:var(--red);}
-  .remark{color:var(--sub);font-size:13px;}
-  .remark.copied{color:#16a34a;font-weight:600;}
   .empty{text-align:center;color:var(--sub);padding:50px 0;font-size:14px;}
 
   /* 模态弹窗 */
@@ -92,7 +90,6 @@
   .modal-msg{font-size:14px;color:var(--text);line-height:1.6;margin-bottom:16px;}
   .modal-btns{display:flex;gap:10px;margin-top:16px;}
   .modal-btns .btn{margin-top:0;flex:1;}
-  .btn.danger{background:var(--red);}
 
   /* 底部 Tab */
   .tabbar{
@@ -123,25 +120,26 @@
       <input type="text" id="inpAccount" placeholder="请输入账号">
 
       <label for="inpPassword">密码</label>
-      <div class="pwd-wrap">
-        <input type="text" id="inpPassword" placeholder="请输入密码" autocomplete="off">
-      </div>
+      <input type="text" id="inpPassword" placeholder="请输入密码" autocomplete="off">
 
-      <input type="file" id="fileInput" accept=".txt,.log,.ini,.md,.csv,.docx,.pdf,.png,.jpg,.jpeg,.bmp,.webp,.tif,.tiff">
+      <input type="file" id="fileInput" accept=".txt,.log,.ini,.md,.csv,.json,.xml,.yaml,.yml,.conf,.docx,.pdf,.png,.jpg,.jpeg,.bmp,.webp,.tif,.tiff">
       <button type="button" class="btn secondary" id="btnPickFile">📎 上传图片 / 文档，自动识别账号密码</button>
 
-      <label for="extractArea">提取内容（识别结果）</label>
-      <textarea id="extractArea" readonly placeholder="选择图片或文档后，这里显示提取到的文字，并自动筛选账号 / 密码 / 平台"></textarea>
+      <label for="extractArea">提取内容（识别结果，可手动修改）</label>
+      <textarea id="extractArea" placeholder="选择图片或文档后，这里显示提取到的文字，可直接修改，再提交保存"></textarea>
 
       <div class="hint" id="hint"></div>
-      <button type="button" class="btn" id="btnSave">提交保存</button>
+      <div class="btn-row">
+        <button type="button" class="btn ghost" id="btnClear">清除内容</button>
+        <button type="button" class="btn" id="btnSave">提交保存</button>
+      </div>
     </div>
   </section>
 
   <!-- 密码本页 -->
   <section id="page-book" hidden>
     <div class="toolbar">
-      <input type="search" id="searchInput" placeholder="搜索平台 / 账号 / 密码">
+      <input type="search" id="searchInput" placeholder="搜索平台 / 账号 / 密码 / 备注">
     </div>
     <div class="toolbar">
       <button type="button" class="btn ghost" id="btnExport">导出备份</button>
@@ -184,29 +182,24 @@
       </div>
     </div>
   </div>
+</div>
 
-  <nav class="tabbar">
-    <button data-tab="add" class="active">➕ 新增</button>
-    <button data-tab="book">📖 密码本</button>
-  </nav>
+<div class="tabbar">
+  <button type="button" data-tab="add" class="active">➕ 新增</button>
+  <button type="button" data-tab="book">📖 密码本</button>
 </div>
 
 <script>
 (function(){
-  "use strict";
   var STORE_KEY = "mobile_passwordbook_v1";
+  function $(id){ return document.getElementById(id); }
 
   // ---------- 存储 ----------
   function loadEntries(){
-    try{
-      var raw = localStorage.getItem(STORE_KEY);
-      var data = raw ? JSON.parse(raw) : [];
-      return Array.isArray(data) ? data : [];
-    }catch(e){ return []; }
+    try{ return JSON.parse(localStorage.getItem(STORE_KEY) || "[]"); }
+    catch(e){ return []; }
   }
-  function saveEntries(list){
-    localStorage.setItem(STORE_KEY, JSON.stringify(list));
-  }
+  function saveEntries(list){ localStorage.setItem(STORE_KEY, JSON.stringify(list)); }
 
   // ---------- 识别规则 ----------
   // 标签词允许 OCR 插入的字间空格（如 “密 码”“账 号”）
@@ -224,7 +217,7 @@
   function cleanValue(v){
     return clean(v)
       .replace(/[-—–_]{2,}/g, " ")
-      .replace(/^[-—–:\s|；;]+|[-—–:\s|；;]+$/g, "")
+      .replace(/^[-—–:\s|；;：]+|[-—–:\s|；;：]+$/g, "")
       .trim();
   }
   function cleanPlatform(v){
@@ -264,6 +257,18 @@
     var leftPart = dashIdx >= 0 ? rest.slice(0, dashIdx) : rest;
     var rightPart = dashIdx >= 0 ? rest.slice(dashIdx + dashSep[0].length) : "";
 
+    // 无标签、无横杠：剩余文本按冒号/空白拆成 账号、密码 两段（应对 "平台:账号 密码"、"平台 账号 密码"）
+    var spaced = !accM && !pwdM && dashIdx < 0;
+    var parts = [];
+    if(spaced){
+      parts = rest.replace(/^[:：\s]+/, "").split(/[:：\s]+/).filter(Boolean);
+      // 平台未命中已知词表且拆出三段：第一段兜底为平台（应对 "SVXVX:13213 23121" 这类自定义平台名）
+      if(!platform && parts.length >= 3){
+        platform = cleanPlatform(parts[0]);
+        parts = parts.slice(1);
+      }
+    }
+
     // 账号：有账号标签取标签后到密码标签 / 横杠前；否则取横杠前一段
     if(accM){
       var aStart = accM.index + accM[0].length;
@@ -274,13 +279,19 @@
         aEnd = platEnd + dashIdx;
       }
       account = cleanValue(line.slice(aStart, aEnd)).replace(/\s+/g, "_");
+    } else if(spaced && parts.length >= 2){
+      account = cleanValue(parts[0]).replace(/\s+/g, "_");
     } else {
       account = cleanValue(leftPart).replace(/\s+/g, "_");
     }
 
-    // 密码：有密码标签取标签后；否则取横杠后一段
+    // 密码：有密码标签取标签后；否则取横杠后一段；无横杠时取拆分后第二段
     if(pwdM){
       password = cleanValue(line.slice(pwdM.index + pwdM[0].length));
+    } else if(dashIdx >= 0){
+      password = cleanValue(rightPart);
+    } else if(spaced && parts.length >= 2){
+      password = cleanValue(parts.slice(1).join(" "));
     } else {
       password = cleanValue(rightPart);
     }
@@ -300,35 +311,21 @@
     var currentPlatform = "";
     lines.forEach(function(line){
       var e = parseOneLine(line);
-      // 纯平台行：记下当前平台，等待下一行的账号密码
       if(e.isPlatformOnly){
         currentPlatform = e.platform;
         return;
       }
-      // 账号密码行没识别到平台时，归属上一个平台行
       if(!e.platform && currentPlatform) e.platform = currentPlatform;
       if(e.account || e.password) entries.push(e);
     });
     return entries;
   }
 
-  // 兼容旧调用：取第一条
-  function parseCredentials(text){
-    var list = parseEntries(text);
-    return list[0] || {platform:"", account:"", password:""};
-  }
-
   // ---------- 元素 ----------
-  var $ = function(id){ return document.getElementById(id); };
+  var inpPlatform = $("inpPlatform"), inpAccount = $("inpAccount"), inpPassword = $("inpPassword");
+  var extractArea = $("extractArea"), fileInput = $("fileInput"), hint = $("hint");
+  var searchInput = $("searchInput"), entryList = $("entryList");
   var pageAdd = $("page-add"), pageBook = $("page-book");
-  var inpPlatform=$("inpPlatform"), inpAccount=$("inpAccount"), inpPassword=$("inpPassword");
-  var extractArea=$("extractArea"), hint=$("hint");
-  var fileInput=$("fileInput"), entryList=$("entryList"), searchInput=$("searchInput");
-
-  function setHint(msg, type){
-    hint.textContent = msg || "";
-    hint.className = "hint" + (type ? " " + type : "");
-  }
 
   // ---------- 页面切换 ----------
   function switchTab(tab){
@@ -348,11 +345,16 @@
     return d.getFullYear()+"/"+p(d.getMonth()+1)+"/"+p(d.getDate())+" "+p(d.getHours())+":"+p(d.getMinutes());
   }
 
-  var btnSave = $("btnSave");
+  var btnSave = $("btnSave"), btnClear = $("btnClear");
 
   function resetForm(){
     inpPlatform.value = ""; inpAccount.value = ""; inpPassword.value = "";
     extractArea.value = "";
+  }
+
+  function setHint(msg, type){
+    hint.textContent = msg || "";
+    hint.className = "hint" + (type ? " " + type : "");
   }
 
   // 新增；同平台 + 同账号视为更新，覆盖密码，不产生重复
@@ -434,94 +436,85 @@
   });
 
   // ---------- 按需动态加载第三方库（ESM，缓存复用） ----------
-  const libs = {};
-  function loadTesseract(){
-    if(!libs.tesseract){
-      libs.tesseract = import("https://cdn.jsdelivr.net/npm/tesseract.js@5/+esm");
-    }
-    return libs.tesseract;
-  }
-  function loadFflate(){
-    if(!libs.fflate){
-      libs.fflate = import("https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm");
-    }
-    return libs.fflate;
-  }
-  function loadPdfjs(){
-    if(!libs.pdfjs){
-      libs.pdfjs = import("https://cdn.jsdelivr.net/npm/pdfjs-dist@4.2.67/build/pdf.min.mjs");
-    }
-    return libs.pdfjs;
+  var LIBS = {
+    tesseract: "https://cdn.jsdelivr.net/npm/tesseract.js@5/+esm",
+    fflate: "https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm",
+    pdfjs: "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.2.67/build/pdf.min.mjs"
+  };
+  var libs = {};
+  function loadLib(key){
+    if(!libs[key]) libs[key] = import(LIBS[key]);
+    return libs[key];
   }
 
   function extOf(name){
-    var i = name.lastIndexOf(".");
-    return i >= 0 ? name.slice(i).toLowerCase() : "";
+    var m = /\.([^.]+)$/.exec(name || "");
+    return m ? ("." + m[1].toLowerCase()) : "";
   }
 
   function readPlainText(file){
     return new Promise(function(resolve, reject){
       var reader = new FileReader();
-      reader.onload = function(){ resolve(reader.result || ""); };
-      reader.onerror = function(){ reject(reader.error); };
+      reader.onload = function(){ resolve(String(reader.result || "")); };
+      reader.onerror = function(){ reject(reader.error || new Error("读取文件失败")); };
       reader.readAsText(file, "utf-8");
     });
   }
 
   function readDocx(file){
-    return file.arrayBuffer().then(function(buf){
-      return loadFflate().then(function(fflate){
-        var files = fflate.unzipSync(new Uint8Array(buf));
-        var xml = files["word/document.xml"];
+    return loadLib("fflate").then(function(ff){
+      return file.arrayBuffer().then(function(buf){
+        var unzip = ff.unzipSync(new Uint8Array(buf));
+        var xml = unzip["word/document.xml"];
         if(!xml) return "";
         var text = new TextDecoder("utf-8").decode(xml);
-        var doc = new DOMParser().parseFromString(text, "application/xml");
-        var paras = Array.from(doc.getElementsByTagName("w:p"));
-        var lines = paras.map(function(p){
-          var ts = Array.from(p.getElementsByTagName("w:t"));
-          return ts.map(function(t){ return t.textContent || ""; }).join("");
-        });
-        return lines.join("\n");
+        return text.replace(/<w:tab[^>]*\/>/g, "\t")
+                   .replace(/<\/w:p>/g, "\n")
+                   .replace(/<[^>]+>/g, "");
       });
     });
   }
 
   function readPdf(file){
-    return file.arrayBuffer().then(function(buf){
-      return loadPdfjs().then(function(pdfjsLib){
-        pdfjsLib.GlobalWorkerOptions.workerSrc =
-          "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.2.67/build/pdf.worker.min.mjs";
-        return pdfjsLib.getDocument({data: buf, disableWorker: true}).promise.then(function(pdf){
-          var texts = [];
-          var promises = [];
-          for(var i=1;i<=pdf.numPages;i++){
-            promises.push(
-              pdf.getPage(i).then(function(page){
-                return page.getTextContent().then(function(content){
-                  content.items.forEach(function(it){ if(it.str) texts.push(it.str); });
-                });
-              })
-            );
-          }
-          return Promise.all(promises).then(function(){ return texts.join("\n"); });
-        });
+    return loadLib("pdfjs").then(function(pdfjs){
+      pdfjs.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.2.67/build/pdf.worker.min.mjs";
+      return file.arrayBuffer().then(function(buf){
+        return pdfjs.getDocument({data: buf, disableWorker: true}).promise;
+      }).then(function(pdf){
+        var texts = [];
+        var promises = [];
+        for(var i=1;i<=pdf.numPages;i++){
+          promises.push(
+            pdf.getPage(i).then(function(page){
+              return page.getTextContent().then(function(content){
+                content.items.forEach(function(it){ if(it.str) texts.push(it.str); });
+              });
+            })
+          );
+        }
+        return Promise.all(promises).then(function(){ return texts.join("\n"); });
       });
     });
   }
 
   function readImage(file){
-    return loadTesseract().then(function(T){
+    return loadLib("tesseract").then(function(T){
+      var worker;
       return T.createWorker("chi_sim+eng", 1, {
         logger: function(m){
           if(m.status === "recognizing text"){
             setHint("OCR 识别中… " + Math.round(m.progress*100) + "%");
           }
         }
-      }).then(function(worker){
-        return worker.recognize(file).then(function(result){
-          worker.terminate();
-          return (result.data && result.data.text) || "";
-        });
+      }).then(function(w){
+        worker = w;
+        return worker.recognize(file);
+      }).then(function(result){
+        worker.terminate();
+        return (result.data && result.data.text) || "";
+      }).catch(function(err){
+        if(worker) worker.terminate();
+        throw err;
       });
     });
   }
@@ -541,19 +534,14 @@
 
   $("btnPickFile").addEventListener("click", function(){ fileInput.click(); });
 
-  // 上传识别出的待保存条目（提交时一并入库）
-  var pendingEntries = [];
-
   fileInput.addEventListener("change", function(){
     var file = fileInput.files && fileInput.files[0];
     if(!file) return;
     resetForm();
-    pendingEntries = [];
     setHint("正在读取文件…");
     var btn = $("btnPickFile"); btn.disabled = true;
     extractText(file).then(function(text){
       var entries = parseEntries(text);
-      pendingEntries = entries;
       if(entries.length){
         inpPlatform.value = entries[0].platform || "";
         inpAccount.value = entries[0].account || "";
@@ -563,16 +551,22 @@
                  "  账号：" + e.account + "  密码：" + e.password;
         }).join("\n");
         setHint(entries.length > 1
-          ? "识别到 " + entries.length + " 条，已填入第 1 条，核对后提交。"
+          ? "识别到 " + entries.length + " 条，已填入第 1 条，可在提取内容里修改后提交。"
           : "已自动识别，核对后提交保存。", "ok");
       } else {
         inpPlatform.value=""; inpAccount.value=""; inpPassword.value="";
         extractArea.value = text || "（未提取到文字）";
-        setHint("未识别到账号 / 密码，请手动填写。", "error");
+        setHint("未识别到账号 / 密码，可在提取内容里手动修改后提交。", "error");
       }
     }).catch(function(err){
       setHint("提取失败：" + (err && err.message ? err.message : err), "error");
     }).finally(function(){ btn.disabled = false; fileInput.value = ""; });
+  });
+
+  // 清除内容：清空表单与提取内容
+  btnClear.addEventListener("click", function(){
+    resetForm();
+    setHint("已清空内容。", "");
   });
 
   // ---------- 提交保存（同平台同账号自动覆盖更新；多条一并入库） ----------
@@ -581,31 +575,29 @@
     var account = inpAccount.value.trim();
     var password = inpPassword.value;
 
-    // 上传识别出多条：把全部条目一并保存，表单当前内容可覆盖第一条
-    if(pendingEntries.length){
-      if(account){
-        pendingEntries[0].platform = platform;
-        pendingEntries[0].account = account;
-        pendingEntries[0].password = password;
-      }
+    // 优先按“提取内容”当前文本重新解析（用户可手动修改）
+    var edited = extractArea.value.trim();
+    var entries = edited ? parseEntries(edited) : [];
+
+    if(entries.length){
       var saved = 0;
-      pendingEntries.forEach(function(e){
+      entries.forEach(function(e){
         if(e.account && e.password){
-          upsertEntry(e.platform, e.account, e.password, null);
+          upsertEntry(e.platform, e.account, e.password, "", null);
           saved++;
         }
       });
-      pendingEntries = [];
       setHint("已保存 " + saved + " 条到密码本。", "ok");
       resetForm();
       setTimeout(function(){ switchTab("book"); }, 600);
       return;
     }
 
+    // 提取内容为空时，按表单填写的单条保存
     if(!account){ setHint("请填写账号后再提交。", "error"); return; }
     if(!password){ setHint("请填写密码后再提交。", "error"); return; }
 
-    upsertEntry(platform, account, password, null);
+    upsertEntry(platform, account, password, "", null);
     setHint("保存成功，已写入密码本。", "ok");
     resetForm();
     setTimeout(function(){ switchTab("book"); }, 600);
@@ -681,16 +673,39 @@
     });
   }
 
-  function copyText(text, btn){
-    function done(){
-      var old = btn.textContent; btn.textContent = "已复制";
-      setTimeout(function(){ btn.textContent = old; }, 1200);
-    }
+  function fallbackCopy(text, cb){
+    var ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try{ document.execCommand("copy"); }catch(e){}
+    document.body.removeChild(ta); cb();
+  }
+  function writeClipboard(text, done){
     if(navigator.clipboard && navigator.clipboard.writeText){
-      navigator.clipboard.writeText(text).then(done).catch(function(){ fallbackCopy(text, done); });
+      var settled = false;
+      var timer = setTimeout(function(){
+        if(settled) return;
+        settled = true;
+        fallbackCopy(text, done);
+      }, 800);
+      navigator.clipboard.writeText(text).then(function(){
+        if(settled) return;
+        settled = true; clearTimeout(timer); done();
+      }).catch(function(){
+        if(settled) return;
+        settled = true; clearTimeout(timer); fallbackCopy(text, done);
+      });
     }else{
       fallbackCopy(text, done);
     }
+  }
+  function copyText(text, btn){
+    function flash(label){
+      var old = btn.textContent; btn.textContent = label;
+      setTimeout(function(){ btn.textContent = old; }, 1200);
+    }
+    if(!text){ flash("暂无"); return; }
+    writeClipboard(text, function(){ flash("已复制"); });
   }
   // 复制但不改写原文字（用于备注文本点击），仅短暂高亮提示
   function copyPlain(text, el){
@@ -699,18 +714,7 @@
       el.classList.add("copied");
       setTimeout(function(){ el.classList.remove("copied"); }, 1200);
     }
-    if(navigator.clipboard && navigator.clipboard.writeText){
-      navigator.clipboard.writeText(text).then(done).catch(function(){ fallbackCopy(text, done); });
-    }else{
-      fallbackCopy(text, done);
-    }
-  }
-  function fallbackCopy(text, cb){
-    var ta = document.createElement("textarea");
-    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
-    document.body.appendChild(ta); ta.select();
-    try{ document.execCommand("copy"); }catch(e){}
-    document.body.removeChild(ta); cb();
+    writeClipboard(text, done);
   }
 
   function removeEntry(id){
@@ -743,11 +747,20 @@
         var data = JSON.parse(reader.result);
         if(!Array.isArray(data)) throw new Error("文件格式不正确");
         var list = loadEntries();
-        var exist = {};
-        list.forEach(function(e){ exist[e.id] = true; });
         var added = 0;
         data.forEach(function(e){
-          if(e && e.account && e.password && !exist[e.id]){ list.push(e); added++; }
+          if(!e || !e.account || !e.password) return;
+          var dup = list.some(function(x){
+            return x.id === e.id || (x.platform === e.platform && x.account === e.account);
+          });
+          if(dup) return;
+          var now = fmtTime(new Date());
+          list.push({
+            id: e.id || (Date.now() + "_" + Math.random().toString(36).slice(2,7)),
+            platform: e.platform || "", account: e.account, password: e.password,
+            remark: e.remark || "", createdAt: e.createdAt || now, updatedAt: e.updatedAt || ""
+          });
+          added++;
         });
         saveEntries(list); renderBook();
         alert("导入完成，新增 " + added + " 条。");
