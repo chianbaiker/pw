@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>密码本</title>
+<style>
+  :root{
+    --blue:#2563eb; --blue-dark:#1d4ed8; --bg:#f2f3f5; --card:#fff;
+    --text:#1a1a1a; --sub:#6b7280; --line:#e5e7eb; --red:#dc2626;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Microsoft YaHei","PingFang SC",sans-serif;
+    padding-bottom:72px;
+  }
+  #app{max-width:480px;margin:0 auto;min-height:100vh;}
+  header{
+    background:var(--blue);color:#fff;
+    padding:16px 18px;font-size:18px;font-weight:700;
+    box-shadow:0 2px 8px rgba(37,99,235,.25);
+  }
+  main{padding:14px;}
+  .card{
+    background:var(--card);border-radius:14px;padding:16px;margin-bottom:14px;
+    box-shadow:0 1px 4px rgba(0,0,0,.06);
+  }
+  label{display:block;font-size:13px;color:var(--sub);margin:10px 0 6px;}
+  input[type=text],input[type=password],input[type=search],textarea{
+    width:100%;height:46px;border:1px solid var(--line);border-radius:10px;
+    padding:0 12px;font-size:15px;background:#fafafa;color:var(--text);outline:none;
+  }
+  textarea{height:96px;padding:10px;resize:none;line-height:1.5;}
+  input:focus,textarea:focus{border-color:var(--blue);background:#fff;}
+  .pwd-wrap{position:relative;}
+  .btn{
+    display:block;width:100%;height:48px;border:none;border-radius:12px;
+    background:var(--blue);color:#fff;font-size:16px;font-weight:600;margin-top:14px;
+  }
+  .btn:active{background:var(--blue-dark);}
+  .btn.secondary{background:#eef2ff;color:var(--blue);}
+  .btn.ghost{background:#fff;border:1px solid var(--line);color:var(--text);}
+  .btn:disabled{opacity:.55;}
+  .row{display:flex;gap:10px;}
+  .row .btn{margin-top:0;}
+  .hint{font-size:12px;color:var(--sub);margin-top:8px;min-height:16px;}
+  .hint.error{color:var(--red);}
+  .hint.ok{color:#16a34a;}
+
+  /* 密码本列表 */
+  .entry{
+    background:var(--card);border-radius:12px;padding:12px 14px;margin-bottom:10px;
+    box-shadow:0 1px 4px rgba(0,0,0,.06);
+  }
+  .entry-top{display:flex;justify-content:space-between;align-items:center;gap:10px;}
+  .plat-wrap{display:flex;align-items:center;gap:6px;min-width:0;flex:1;}
+  .platform{font-size:15px;font-weight:700;white-space:nowrap;}
+  .time{font-size:10px;color:var(--sub);white-space:nowrap;}
+  .entry-info{display:flex;gap:14px;margin-top:8px;}
+  .entry-info .val{flex:1;min-width:0;font-size:13px;word-break:break-all;}
+  .entry-actions{display:flex;gap:8px;margin-top:10px;}
+  .entry-actions .mini{flex:1;padding:6px 2px;font-size:11px;}
+  .remark{flex:1;min-width:0;font-size:12px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .mini{
+    border:1px solid var(--line);background:#fafafa;border-radius:8px;
+    font-size:12px;color:var(--blue);padding:6px 10px;white-space:nowrap;
+  }
+  .mini.danger{color:var(--red);}
+  .remark{color:var(--sub);font-size:13px;}
+  .remark.copied{color:#16a34a;font-weight:600;}
+  .empty{text-align:center;color:var(--sub);padding:50px 0;font-size:14px;}
+
+  /* 模态弹窗 */
+  .modal-mask{
+    position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.45);
+    display:flex;align-items:center;justify-content:center;padding:24px;
+  }
+  .modal-mask[hidden]{display:none;}
+  .modal-box{
+    position:relative;
+    background:#fff;border-radius:16px;padding:20px;width:100%;max-width:360px;
+    box-shadow:0 8px 30px rgba(0,0,0,.25);
+  }
+  .modal-close{
+    position:absolute;top:14px;right:14px;width:34px;height:34px;
+    border:none;background:#fdecec;color:var(--red);border-radius:50%;
+    font-size:16px;line-height:1;cursor:pointer;
+  }
+  .modal-title{font-size:17px;font-weight:700;margin-bottom:12px;}
+  .modal-msg{font-size:14px;color:var(--text);line-height:1.6;margin-bottom:16px;}
+  .modal-btns{display:flex;gap:10px;margin-top:16px;}
+  .modal-btns .btn{margin-top:0;flex:1;}
+  .btn.danger{background:var(--red);}
+
+  /* 底部 Tab */
+  .tabbar{
+    position:fixed;left:0;right:0;bottom:0;z-index:20;max-width:480px;margin:0 auto;
+    background:#fff;border-top:1px solid var(--line);display:flex;
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+  .tabbar button{
+    flex:1;border:none;background:none;padding:12px 0;font-size:14px;color:var(--sub);
+  }
+  .tabbar button.active{color:var(--blue);font-weight:700;}
+  .toolbar{display:flex;gap:10px;margin-bottom:12px;}
+  .toolbar .btn{margin-top:0;height:40px;font-size:13px;border-radius:10px;}
+  input[type=file]{display:none;}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>🔐 本地密码本</header>
+
+  <!-- 新增页 -->
+  <section id="page-add">
+    <div class="card">
+      <label for="inpPlatform">平台（是什么上的账号）</label>
+      <input type="text" id="inpPlatform" placeholder="如：微信、淘宝、QQ邮箱、某网站">
+
+      <label for="inpAccount">账号</label>
+      <input type="text" id="inpAccount" placeholder="请输入账号">
+
+      <label for="inpPassword">密码</label>
+      <div class="pwd-wrap">
+        <input type="text" id="inpPassword" placeholder="请输入密码" autocomplete="off">
+      </div>
+
+      <input type="file" id="fileInput" accept=".txt,.log,.ini,.md,.csv,.docx,.pdf,.png,.jpg,.jpeg,.bmp,.webp,.tif,.tiff">
+      <button type="button" class="btn secondary" id="btnPickFile">📎 上传图片 / 文档，自动识别账号密码</button>
+
+      <label for="extractArea">提取内容（识别结果）</label>
+      <textarea id="extractArea" readonly placeholder="选择图片或文档后，这里显示提取到的文字，并自动筛选账号 / 密码 / 平台"></textarea>
+
+      <div class="hint" id="hint"></div>
+      <button type="button" class="btn" id="btnSave">提交保存</button>
+    </div>
+  </section>
+
+  <!-- 密码本页 -->
+  <section id="page-book" hidden>
+    <div class="toolbar">
+      <input type="search" id="searchInput" placeholder="搜索平台 / 账号 / 密码">
+    </div>
+    <div class="toolbar">
+      <button type="button" class="btn ghost" id="btnExport">导出备份</button>
+      <label class="btn ghost" style="text-align:center;line-height:40px;">
+        导入备份
+        <input type="file" id="importInput" accept=".json">
+      </label>
+    </div>
+    <div id="entryList"></div>
+  </section>
+
+  <!-- 编辑弹窗 -->
+  <div class="modal-mask" id="editModal" hidden>
+    <div class="modal-box">
+      <button type="button" class="modal-close" id="editDelete" title="删除条目">🗑</button>
+      <div class="modal-title">编辑条目</div>
+      <label for="editPlatform">平台</label>
+      <input type="text" id="editPlatform" placeholder="如：微信、淘宝、QQ邮箱">
+      <label for="editAccount">账号</label>
+      <input type="text" id="editAccount" placeholder="请输入账号">
+      <label for="editPassword">密码</label>
+      <input type="text" id="editPassword" placeholder="请输入密码" autocomplete="off">
+      <label for="editRemark">备注</label>
+      <textarea id="editRemark" placeholder="可填写用途、绑定手机、邮箱等备注" rows="2"></textarea>
+      <div class="modal-btns">
+        <button type="button" class="btn ghost" id="editCancel">取消</button>
+        <button type="button" class="btn" id="editSave">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 确认弹窗 -->
+  <div class="modal-mask" id="confirmModal" hidden>
+    <div class="modal-box">
+      <div class="modal-title" id="confirmTitle">提示</div>
+      <div class="modal-msg" id="confirmMsg"></div>
+      <div class="modal-btns">
+        <button type="button" class="btn ghost" id="confirmCancel">取消</button>
+        <button type="button" class="btn" id="confirmOk">确认</button>
+      </div>
+    </div>
+  </div>
+
+  <nav class="tabbar">
+    <button data-tab="add" class="active">➕ 新增</button>
+    <button data-tab="book">📖 密码本</button>
+  </nav>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var STORE_KEY = "mobile_passwordbook_v1";
+
+  // ---------- 存储 ----------
+  function loadEntries(){
+    try{
+      var raw = localStorage.getItem(STORE_KEY);
+      var data = raw ? JSON.parse(raw) : [];
+      return Array.isArray(data) ? data : [];
+    }catch(e){ return []; }
+  }
+  function saveEntries(list){
+    localStorage.setItem(STORE_KEY, JSON.stringify(list));
+  }
+
+  // ---------- 识别规则 ----------
+  // 标签词允许 OCR 插入的字间空格（如 “密 码”“账 号”）
+  var ACC_LABEL = /(?:账\s*号|帐\s*号|账\s*户|用\s*户\s*名|登\s*录\s*名|登\s*陆\s*名|account|username|user\s*id|login\s*name|login)/i;
+  var PWD_LABEL = /(?:密\s*码|口\s*令|passwd|password|pwd|secret\s*key)/i;
+  var PLATFORM_LABEL = /(?:平\s*台|网\s*站|网\s*址|站\s*点|应\s*用|APP|app|来\s*源|备\s*注|用\s*途|账\s*号\s*所\s*属|所\s*属|platform|site|app\s*name)/i;
+
+  // 常见裸平台名（行首未写“平台”标签时兜底识别）
+  var PLATFORM_WORDS = ["微信公众号","微信","QQ","steam","Steam","STEAM","淘宝","京东","支付宝","抖音","快手","微博","邮箱","gmail","Gmail","网易","163","b站","B站","哔哩哔哩","discord","Discord","虎牙","斗鱼","知乎","小红书","拼多多","美团","饿了么","百度","阿里云","腾讯云","github","GitHub","Xbox","PSN","epic","Epic","Outlook","outlook"];
+
+  function clean(v){
+    return (v || "").trim().replace(/^['"“”‘’]+|['"“”‘’]+$/g, "").trim();
+  }
+  // 清理值里的横杠、多余分隔符与首尾标点
+  function cleanValue(v){
+    return clean(v)
+      .replace(/[-—–_]{2,}/g, " ")
+      .replace(/^[-—–:\s|；;]+|[-—–:\s|；;]+$/g, "")
+      .trim();
+  }
+  function cleanPlatform(v){
+    return clean(v).replace(/的/g, "").replace(/\s+/g, "").replace(/^[:：\-|]+|[:：\-|]+$/g, "");
+  }
+
+  // 从一段文本中解析出一条 {platform, account, password}（单行）
+  function parseOneLine(line){
+    var platform="", account="", password="";
+    var accM = ACC_LABEL.exec(line);
+    var pwdM = PWD_LABEL.exec(line);
+    var platM = PLATFORM_LABEL.exec(line);
+
+    // 平台：优先取“平台”标签后的值；否则取行首到账号标签前的文字；再兜底匹配常见平台名
+    var platEnd = 0;
+    if(platM){
+      var pStart = platM.index + platM[0].length;
+      var pEnd = accM ? accM.index : line.length;
+      platform = cleanPlatform(line.slice(pStart, pEnd));
+      platEnd = pEnd;
+    } else if(accM){
+      platform = cleanPlatform(line.slice(0, accM.index));
+      platEnd = accM.index;
+    }
+    if(!platform){
+      var hit = PLATFORM_WORDS.find(function(w){ return line.toLowerCase().indexOf(w.toLowerCase()) >= 0; });
+      if(hit){
+        platform = hit;
+        platEnd = line.toLowerCase().indexOf(hit.toLowerCase()) + hit.length;
+      }
+    }
+
+    // 横杠分隔：一个或多个 “-”（可带空格），把剩余文本分成 账号 | 密码
+    var rest = line.slice(platEnd);
+    var dashSep = rest.match(/\s*-\s*(?:-\s*)*/);
+    var dashIdx = dashSep ? dashSep.index : -1;
+    var leftPart = dashIdx >= 0 ? rest.slice(0, dashIdx) : rest;
+    var rightPart = dashIdx >= 0 ? rest.slice(dashIdx + dashSep[0].length) : "";
+
+    // 账号：有账号标签取标签后到密码标签 / 横杠前；否则取横杠前一段
+    if(accM){
+      var aStart = accM.index + accM[0].length;
+      var aEnd = line.length;
+      if(pwdM){
+        aEnd = pwdM.index;
+      } else if(dashIdx >= 0){
+        aEnd = platEnd + dashIdx;
+      }
+      account = cleanValue(line.slice(aStart, aEnd)).replace(/\s+/g, "_");
+    } else {
+      account = cleanValue(leftPart).replace(/\s+/g, "_");
+    }
+
+    // 密码：有密码标签取标签后；否则取横杠后一段
+    if(pwdM){
+      password = cleanValue(line.slice(pwdM.index + pwdM[0].length));
+    } else {
+      password = cleanValue(rightPart);
+    }
+
+    // 判断该行是否为“纯平台名”单独成行（无账号/密码标签、无横杠、整行即平台名）
+    var isPlatformOnly = false;
+    if(!accM && !pwdM && !/[-—–]/.test(line) && platform){
+      if(cleanPlatform(line) === platform) isPlatformOnly = true;
+    }
+    return {platform:platform, account:account, password:password, isPlatformOnly:isPlatformOnly};
+  }
+
+  // 解析整段文本，支持一行一对、多行多对；也支持“平台名单独一行、账号密码在下一行”
+  function parseEntries(text){
+    var lines = (text || "").split(/\r?\n/).map(function(s){ return s.trim(); }).filter(Boolean);
+    var entries = [];
+    var currentPlatform = "";
+    lines.forEach(function(line){
+      var e = parseOneLine(line);
+      // 纯平台行：记下当前平台，等待下一行的账号密码
+      if(e.isPlatformOnly){
+        currentPlatform = e.platform;
+        return;
+      }
+      // 账号密码行没识别到平台时，归属上一个平台行
+      if(!e.platform && currentPlatform) e.platform = currentPlatform;
+      if(e.account || e.password) entries.push(e);
+    });
+    return entries;
+  }
+
+  // 兼容旧调用：取第一条
+  function parseCredentials(text){
+    var list = parseEntries(text);
+    return list[0] || {platform:"", account:"", password:""};
+  }
+
+  // ---------- 元素 ----------
+  var $ = function(id){ return document.getElementById(id); };
+  var pageAdd = $("page-add"), pageBook = $("page-book");
+  var inpPlatform=$("inpPlatform"), inpAccount=$("inpAccount"), inpPassword=$("inpPassword");
+  var extractArea=$("extractArea"), hint=$("hint");
+  var fileInput=$("fileInput"), entryList=$("entryList"), searchInput=$("searchInput");
+
+  function setHint(msg, type){
+    hint.textContent = msg || "";
+    hint.className = "hint" + (type ? " " + type : "");
+  }
+
+  // ---------- 页面切换 ----------
+  function switchTab(tab){
+    var btns = document.querySelectorAll(".tabbar button");
+    btns.forEach(function(b){ b.classList.toggle("active", b.dataset.tab===tab); });
+    pageAdd.hidden = tab !== "add";
+    pageBook.hidden = tab !== "book";
+    if(tab === "book") renderBook();
+  }
+  document.querySelectorAll(".tabbar button").forEach(function(b){
+    b.addEventListener("click", function(){ switchTab(b.dataset.tab); });
+  });
+
+  // ---------- 时间格式化（到分钟，不显示秒） ----------
+  function fmtTime(d){
+    var p = function(n){ return String(n).padStart(2,""); };
+    return d.getFullYear()+"/"+p(d.getMonth()+1)+"/"+p(d.getDate())+" "+p(d.getHours())+":"+p(d.getMinutes());
+  }
+
+  var btnSave = $("btnSave");
+
+  function resetForm(){
+    inpPlatform.value = ""; inpAccount.value = ""; inpPassword.value = "";
+    extractArea.value = "";
+  }
+
+  // 新增；同平台 + 同账号视为更新，覆盖密码，不产生重复
+  function upsertEntry(platform, account, password, remark, id){
+    var list = loadEntries();
+    var now = fmtTime(new Date());
+    remark = remark || "";
+    if(id){
+      var target = list.find(function(e){ return e.id === id; });
+      if(target){
+        target.platform = platform; target.account = account; target.password = password;
+        target.remark = remark; target.updatedAt = now;
+      }
+    } else {
+      var exist = list.find(function(e){ return e.platform === platform && e.account === account; });
+      if(exist){
+        exist.password = password; exist.updatedAt = now;
+      } else {
+        list.push({
+          id: Date.now() + "_" + Math.random().toString(36).slice(2,7),
+          platform: platform, account: account, password: password, remark: remark, createdAt: now
+        });
+      }
+    }
+    saveEntries(list);
+  }
+
+  // ---------- 确认弹窗 ----------
+  var confirmModal = $("confirmModal"), confirmTitle = $("confirmTitle"),
+      confirmMsg = $("confirmMsg"), confirmOk = $("confirmOk"), confirmCancel = $("confirmCancel");
+  var confirmOkCb = null;
+  function showConfirm(opts){
+    confirmTitle.textContent = opts.title || "提示";
+    confirmMsg.textContent = opts.message || "";
+    confirmOk.className = "btn" + (opts.danger ? " danger" : "");
+    confirmOkCb = opts.onOk;
+    confirmModal.hidden = false;
+  }
+  function closeConfirm(){ confirmModal.hidden = true; confirmOkCb = null; }
+  confirmOk.addEventListener("click", function(){ var cb = confirmOkCb; closeConfirm(); if(cb) cb(); });
+  confirmCancel.addEventListener("click", closeConfirm);
+
+  // ---------- 编辑弹窗 ----------
+  var editModal = $("editModal"), editPlatform = $("editPlatform"),
+      editAccount = $("editAccount"), editPassword = $("editPassword"),
+      editRemark = $("editRemark");
+  var editId = null;
+  function openEdit(entry){
+    editId = entry.id;
+    editPlatform.value = entry.platform || "";
+    editAccount.value = entry.account || "";
+    editPassword.value = entry.password || "";
+    editRemark.value = entry.remark || "";
+    editModal.hidden = false;
+  }
+  $("editSave").addEventListener("click", function(){
+    var platform = editPlatform.value.trim();
+    var account = editAccount.value.trim();
+    var password = editPassword.value;
+    var remark = editRemark.value.trim();
+    if(!account){ setHint("请填写账号。", "error"); return; }
+    if(!password){ setHint("请填写密码。", "error"); return; }
+    showConfirm({
+      title:"保存修改", message:"确认保存对该条目的修改？",
+      onOk:function(){
+        upsertEntry(platform, account, password, remark, editId);
+        editModal.hidden = true; renderBook();
+      }
+    });
+  });
+  $("editCancel").addEventListener("click", function(){ editModal.hidden = true; });
+  $("editDelete").addEventListener("click", function(){
+    showConfirm({
+      title:"删除条目", message:"确认删除该条目？此操作不可恢复。", danger:true,
+      onOk:function(){
+        removeEntry(editId); editModal.hidden = true; renderBook();
+      }
+    });
+  });
+
+  // ---------- 按需动态加载第三方库（ESM，缓存复用） ----------
+  const libs = {};
+  function loadTesseract(){
+    if(!libs.tesseract){
+      libs.tesseract = import("https://cdn.jsdelivr.net/npm/tesseract.js@5/+esm");
+    }
+    return libs.tesseract;
+  }
+  function loadFflate(){
+    if(!libs.fflate){
+      libs.fflate = import("https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm");
+    }
+    return libs.fflate;
+  }
+  function loadPdfjs(){
+    if(!libs.pdfjs){
+      libs.pdfjs = import("https://cdn.jsdelivr.net/npm/pdfjs-dist@4.2.67/build/pdf.min.mjs");
+    }
+    return libs.pdfjs;
+  }
+
+  function extOf(name){
+    var i = name.lastIndexOf(".");
+    return i >= 0 ? name.slice(i).toLowerCase() : "";
+  }
+
+  function readPlainText(file){
+    return new Promise(function(resolve, reject){
+      var reader = new FileReader();
+      reader.onload = function(){ resolve(reader.result || ""); };
+      reader.onerror = function(){ reject(reader.error); };
+      reader.readAsText(file, "utf-8");
+    });
+  }
+
+  function readDocx(file){
+    return file.arrayBuffer().then(function(buf){
+      return loadFflate().then(function(fflate){
+        var files = fflate.unzipSync(new Uint8Array(buf));
+        var xml = files["word/document.xml"];
+        if(!xml) return "";
+        var text = new TextDecoder("utf-8").decode(xml);
+        var doc = new DOMParser().parseFromString(text, "application/xml");
+        var paras = Array.from(doc.getElementsByTagName("w:p"));
+        var lines = paras.map(function(p){
+          var ts = Array.from(p.getElementsByTagName("w:t"));
+          return ts.map(function(t){ return t.textContent || ""; }).join("");
+        });
+        return lines.join("\n");
+      });
+    });
+  }
+
+  function readPdf(file){
+    return file.arrayBuffer().then(function(buf){
+      return loadPdfjs().then(function(pdfjsLib){
+        pdfjsLib.GlobalWorkerOptions.workerSrc =
+          "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.2.67/build/pdf.worker.min.mjs";
+        return pdfjsLib.getDocument({data: buf, disableWorker: true}).promise.then(function(pdf){
+          var texts = [];
+          var promises = [];
+          for(var i=1;i<=pdf.numPages;i++){
+            promises.push(
+              pdf.getPage(i).then(function(page){
+                return page.getTextContent().then(function(content){
+                  content.items.forEach(function(it){ if(it.str) texts.push(it.str); });
+                });
+              })
+            );
+          }
+          return Promise.all(promises).then(function(){ return texts.join("\n"); });
+        });
+      });
+    });
+  }
+
+  function readImage(file){
+    return loadTesseract().then(function(T){
+      return T.createWorker("chi_sim+eng", 1, {
+        logger: function(m){
+          if(m.status === "recognizing text"){
+            setHint("OCR 识别中… " + Math.round(m.progress*100) + "%");
+          }
+        }
+      }).then(function(worker){
+        return worker.recognize(file).then(function(result){
+          worker.terminate();
+          return (result.data && result.data.text) || "";
+        });
+      });
+    });
+  }
+
+  function extractText(file){
+    var ext = extOf(file.name);
+    if([".txt",".log",".ini",".md",".csv",".json",".xml",".yaml",".yml",".conf"].indexOf(ext) >= 0){
+      return readPlainText(file);
+    }
+    if(ext === ".docx") return readDocx(file);
+    if(ext === ".pdf") return readPdf(file);
+    if([".png",".jpg",".jpeg",".bmp",".webp",".tif",".tiff"].indexOf(ext) >= 0){
+      return readImage(file);
+    }
+    return Promise.reject(new Error("暂不支持的文件类型：" + ext));
+  }
+
+  $("btnPickFile").addEventListener("click", function(){ fileInput.click(); });
+
+  // 上传识别出的待保存条目（提交时一并入库）
+  var pendingEntries = [];
+
+  fileInput.addEventListener("change", function(){
+    var file = fileInput.files && fileInput.files[0];
+    if(!file) return;
+    resetForm();
+    pendingEntries = [];
+    setHint("正在读取文件…");
+    var btn = $("btnPickFile"); btn.disabled = true;
+    extractText(file).then(function(text){
+      var entries = parseEntries(text);
+      pendingEntries = entries;
+      if(entries.length){
+        inpPlatform.value = entries[0].platform || "";
+        inpAccount.value = entries[0].account || "";
+        inpPassword.value = entries[0].password || "";
+        extractArea.value = entries.map(function(e, i){
+          return (i+1) + ". 平台：" + (e.platform || "—") +
+                 "  账号：" + e.account + "  密码：" + e.password;
+        }).join("\n");
+        setHint(entries.length > 1
+          ? "识别到 " + entries.length + " 条，已填入第 1 条，核对后提交。"
+          : "已自动识别，核对后提交保存。", "ok");
+      } else {
+        inpPlatform.value=""; inpAccount.value=""; inpPassword.value="";
+        extractArea.value = text || "（未提取到文字）";
+        setHint("未识别到账号 / 密码，请手动填写。", "error");
+      }
+    }).catch(function(err){
+      setHint("提取失败：" + (err && err.message ? err.message : err), "error");
+    }).finally(function(){ btn.disabled = false; fileInput.value = ""; });
+  });
+
+  // ---------- 提交保存（同平台同账号自动覆盖更新；多条一并入库） ----------
+  btnSave.addEventListener("click", function(){
+    var platform = inpPlatform.value.trim();
+    var account = inpAccount.value.trim();
+    var password = inpPassword.value;
+
+    // 上传识别出多条：把全部条目一并保存，表单当前内容可覆盖第一条
+    if(pendingEntries.length){
+      if(account){
+        pendingEntries[0].platform = platform;
+        pendingEntries[0].account = account;
+        pendingEntries[0].password = password;
+      }
+      var saved = 0;
+      pendingEntries.forEach(function(e){
+        if(e.account && e.password){
+          upsertEntry(e.platform, e.account, e.password, null);
+          saved++;
+        }
+      });
+      pendingEntries = [];
+      setHint("已保存 " + saved + " 条到密码本。", "ok");
+      resetForm();
+      setTimeout(function(){ switchTab("book"); }, 600);
+      return;
+    }
+
+    if(!account){ setHint("请填写账号后再提交。", "error"); return; }
+    if(!password){ setHint("请填写密码后再提交。", "error"); return; }
+
+    upsertEntry(platform, account, password, null);
+    setHint("保存成功，已写入密码本。", "ok");
+    resetForm();
+    setTimeout(function(){ switchTab("book"); }, 600);
+  });
+
+  // ---------- 渲染密码本 ----------
+  function renderBook(){
+    var kw = searchInput.value.trim().toLowerCase();
+    var list = loadEntries();
+    if(kw){
+      list = list.filter(function(e){
+        return (e.platform||"").toLowerCase().indexOf(kw)>=0 ||
+               (e.account||"").toLowerCase().indexOf(kw)>=0 ||
+               (e.password||"").toLowerCase().indexOf(kw)>=0 ||
+               (e.remark||"").toLowerCase().indexOf(kw)>=0;
+      });
+    }
+    entryList.innerHTML = "";
+    if(!list.length){
+      var empty = document.createElement("div");
+      empty.className = "empty";
+      empty.textContent = kw ? "没有匹配的条目" : "密码本还是空的，去新增一条吧";
+      entryList.appendChild(empty);
+      return;
+    }
+    list.forEach(function(e){
+      var card = document.createElement("div");
+      card.className = "entry";
+      var remark = e.remark || "";
+
+      // 顶部：平台 + 编辑 + 备注（备注跟在编辑后面），时间靠右
+      var top = document.createElement("div"); top.className = "entry-top";
+      var wrap = document.createElement("div"); wrap.className = "plat-wrap";
+      var plat = document.createElement("div"); plat.className = "platform";
+      plat.textContent = e.platform || "（未填写平台）";
+      var editBtn = document.createElement("button"); editBtn.className = "mini"; editBtn.textContent = "编辑";
+      editBtn.addEventListener("click", function(ev){ ev.stopPropagation(); openEdit(e); });
+      wrap.appendChild(plat); wrap.appendChild(editBtn);
+
+      var rv = document.createElement("div"); rv.className = "val remark";
+      rv.textContent = remark ? ("备注：" + remark) : "";
+      if(remark){
+        rv.style.cursor = "pointer";
+        rv.title = "点击复制备注：" + remark;
+        rv.addEventListener("click", function(ev){ ev.stopPropagation(); copyPlain(remark, rv); });
+      }
+      wrap.appendChild(rv);
+
+      var time = document.createElement("div"); time.className = "time";
+      time.textContent = e.updatedAt || e.createdAt || "";
+      top.appendChild(wrap); top.appendChild(time);
+      card.appendChild(top);
+
+      // 账号、密码同一行
+      var info = document.createElement("div"); info.className = "entry-info";
+      var v1 = document.createElement("div"); v1.className = "val"; v1.textContent = "账号：" + e.account;
+      var v2 = document.createElement("div"); v2.className = "val"; v2.textContent = "密码：" + e.password;
+      info.appendChild(v1); info.appendChild(v2);
+      card.appendChild(info);
+
+      // 三个复制按钮同一行
+      var actions = document.createElement("div"); actions.className = "entry-actions";
+      var c1 = document.createElement("button"); c1.className = "mini"; c1.textContent = "复制账号";
+      c1.addEventListener("click", function(ev){ ev.stopPropagation(); copyText(e.account, c1); });
+      var c2 = document.createElement("button"); c2.className = "mini"; c2.textContent = "复制密码";
+      c2.addEventListener("click", function(ev){ ev.stopPropagation(); copyText(e.password, c2); });
+      var c3 = document.createElement("button"); c3.className = "mini"; c3.textContent = "复制备注";
+      c3.addEventListener("click", function(ev){ ev.stopPropagation(); copyText(remark, c3); });
+      actions.appendChild(c1); actions.appendChild(c2); actions.appendChild(c3);
+      card.appendChild(actions);
+
+      entryList.appendChild(card);
+    });
+  }
+
+  function copyText(text, btn){
+    function done(){
+      var old = btn.textContent; btn.textContent = "已复制";
+      setTimeout(function(){ btn.textContent = old; }, 1200);
+    }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done).catch(function(){ fallbackCopy(text, done); });
+    }else{
+      fallbackCopy(text, done);
+    }
+  }
+  // 复制但不改写原文字（用于备注文本点击），仅短暂高亮提示
+  function copyPlain(text, el){
+    function done(){
+      if(!el) return;
+      el.classList.add("copied");
+      setTimeout(function(){ el.classList.remove("copied"); }, 1200);
+    }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done).catch(function(){ fallbackCopy(text, done); });
+    }else{
+      fallbackCopy(text, done);
+    }
+  }
+  function fallbackCopy(text, cb){
+    var ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try{ document.execCommand("copy"); }catch(e){}
+    document.body.removeChild(ta); cb();
+  }
+
+  function removeEntry(id){
+    var list = loadEntries().filter(function(e){ return e.id !== id; });
+    saveEntries(list); renderBook();
+  }
+
+  searchInput.addEventListener("input", renderBook);
+
+  // ---------- 备份导入导出 ----------
+  $("btnExport").addEventListener("click", function(){
+    var list = loadEntries();
+    if(!list.length){ alert("密码本为空，没有可导出的内容。"); return; }
+    var blob = new Blob([JSON.stringify(list, null, 2)], {type:"application/json"});
+    var a = document.createElement("a");
+    var ts = new Date().toISOString().slice(0,10);
+    a.href = URL.createObjectURL(blob);
+    a.download = "密码本备份_" + ts + ".json";
+    document.body.appendChild(a); a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(a.href);
+  });
+
+  $("importInput").addEventListener("change", function(){
+    var file = this.files && this.files[0];
+    if(!file) return;
+    var reader = new FileReader();
+    reader.onload = function(){
+      try{
+        var data = JSON.parse(reader.result);
+        if(!Array.isArray(data)) throw new Error("文件格式不正确");
+        var list = loadEntries();
+        var exist = {};
+        list.forEach(function(e){ exist[e.id] = true; });
+        var added = 0;
+        data.forEach(function(e){
+          if(e && e.account && e.password && !exist[e.id]){ list.push(e); added++; }
+        });
+        saveEntries(list); renderBook();
+        alert("导入完成，新增 " + added + " 条。");
+      }catch(err){
+        alert("导入失败：" + err.message);
+      }
+    };
+    reader.readAsText(file);
+    this.value = "";
+  });
+
+  // 初始渲染
+  renderBook();
+})();
+</script>
+</body>
+</html>
